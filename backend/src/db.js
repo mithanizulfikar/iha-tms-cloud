@@ -6,7 +6,11 @@ pg.types.setTypeParser(1700, (v) => (v === null ? null : parseFloat(v)));
 pg.types.setTypeParser(20, (v) => (v === null ? null : parseInt(v, 10)));
 pg.types.setTypeParser(1082, (v) => v);
 
-export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 15 });
+// Hosted databases (Supabase, Neon...) need SSL. Local Postgres does not.
+// Turned on by DATABASE_SSL=true or by sslmode=require in the URL; sslmode is removed from the URL so our setting is used.
+const wantSsl = process.env.DATABASE_SSL === 'true' || /supabase\.(com|co)|neon\.tech/.test(config.databaseUrl || '') || /[?&]sslmode=(require|verify-full|verify-ca|prefer)/.test(config.databaseUrl || '');
+const dbUrl = (config.databaseUrl || '').replace(/([?&])sslmode=[^&]*&?/, '$1').replace(/[?&]$/, '');
+export const pool = new pg.Pool({ connectionString: dbUrl, max: 10, ...(wantSsl ? { ssl: { rejectUnauthorized: false } } : {}) });
 
 /** Run fn inside a transaction. fn receives a client; commit on success, rollback on throw. */
 export async function withTx(fn) {

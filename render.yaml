@@ -1,4 +1,4 @@
-# Render Blueprint: the backend API. Database = Neon (set DATABASE_URL in the dashboard).
+# Render Blueprint: the backend API. Database = Supabase (set DATABASE_URL in the dashboard).
 services:
   - type: web
     name: iha-tms-api
@@ -12,7 +12,7 @@ services:
       - key: NODE_VERSION
         value: 22
       - key: DATABASE_URL
-        sync: false        # paste the Neon connection string (ends with ?sslmode=require)
+        sync: false        # paste the Supabase "Session pooler" connection string
       - key: JWT_SECRET
         generateValue: true
       - key: CORS_ORIGIN

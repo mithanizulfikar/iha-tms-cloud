@@ -1,44 +1,68 @@
-# Put IHA TMS on GitHub + Vercel (web only)
+# IHA TMS on GitHub + Supabase + Render + Vercel (web only)
 
-Vercel hosts the **website (frontend)**. The **API** needs a normal server (Render) and the **database** is PostgreSQL (Neon).
+    Phone / Computer -> Vercel (website) -> Render (API) -> Supabase (PostgreSQL)
 
-    Phone/Computer  ->  Vercel (frontend)  ->  Render (API)  ->  Neon (PostgreSQL)
+Vercel cannot run the API (it needs an always-on server), so the API runs free on Render.
+Do the steps in this order. Keep a notepad open: you will copy 4 values (DB string, JWT secret, Render address, Vercel address).
 
-## 1. GitHub
-Create an empty **Private** repo on github.com (no README), then in this folder:
+## Step 1 - GitHub (upload the code)
+1. Install Git: https://git-scm.com/downloads (Windows: keep all defaults).
+2. Make an account at github.com. Click **New repository** -> name `iha-tms-cloud` -> **Private** -> do NOT tick README -> Create.
+3. Unzip `IHA-TMS-Cloud.zip` into a new folder (not your working D:\TMS\iha-tms folder).
+4. Open a terminal in that folder and run (replace YOUR-NAME):
 
-    git remote add origin https://github.com/YOUR-NAME/iha-tms.git
-    git branch -M main
-    git push -u origin main
+       git remote add origin https://github.com/YOUR-NAME/iha-tms-cloud.git
+       git branch -M main
+       git push -u origin main
 
-`.env`, `node_modules` and `mobile/` are not uploaded.
+   (If Git asks who you are: `git config --global user.name "Your Name"` and `git config --global user.email "you@mail.com"`; GitHub will ask you to sign in in a browser.)
 
-## 2. Database (Neon)
-neon.tech -> New project -> copy the connection string (`postgres://...?sslmode=require`).
+## Step 2 - Supabase (database)
+1. supabase.com -> Start your project -> sign in with GitHub.
+2. **New project**: name `iha-tms`, set a **Database password** (use letters and numbers only, no symbols; write it down), region nearest to you, create. Wait 1-2 minutes.
+3. Click **Connect** (top bar) -> choose **Session pooler** -> copy the connection string. It looks like:
+   `postgresql://postgres.abcdxyz:[YOUR-PASSWORD]@aws-0-xx-xxxx-1.pooler.supabase.com:5432/postgres`
+4. Replace `[YOUR-PASSWORD]` with your password. This is your **DATABASE_URL**. Do not use the "Direct connection" or the 6543 "Transaction pooler" string.
 
-## 3. API (Render)
-render.com -> New -> Blueprint -> pick the repo (it reads `render.yaml`). Fill in:
-- `DATABASE_URL` = the Neon string
-- `CORS_ORIGIN` = your Vercel address (you get it in step 4; edit it after)
+## Step 3 - Render (API)
+1. render.com -> sign in with GitHub -> **New** -> **Blueprint** -> pick `iha-tms-cloud` -> Apply.
+2. It asks for two values:
+   - `DATABASE_URL` = the Supabase string from Step 2
+   - `CORS_ORIGIN` = type `https://temp.example.com` for now (fixed in Step 5)
+3. Wait for the deploy to finish ("Live"). Copy the address at the top, e.g. `https://iha-tms-api.onrender.com`.
+4. Open `https://iha-tms-api.onrender.com/api/health` - it must show `{"ok":true}`. The tables are created automatically on start.
 
-Tables are created automatically on every start. Note the API address, e.g. `https://iha-tms-api.onrender.com`.
-Check `https://.../api/health` shows `{"ok":true}`.
+## Step 4 - Vercel (website)
+1. vercel.com -> sign up with GitHub -> **Add New** -> **Project** -> Import `iha-tms-cloud`.
+2. **Root Directory**: click Edit and choose `frontend`.
+3. **Environment Variables**: name `VITE_API_URL`, value = the Render address (no `/` at the end).
+4. Deploy. Copy the address, e.g. `https://iha-tms-cloud.vercel.app`.
 
-## 4. Website (Vercel)
-vercel.com -> Add New Project -> pick the repo ->
-- Root Directory: `frontend`
-- Environment variable: `VITE_API_URL` = the Render address (no trailing slash)
-Deploy. Then put the Vercel address in Render's `CORS_ORIGIN` and redeploy Render.
+## Step 5 - Connect them
+Render -> your service -> **Environment** -> set `CORS_ORIGIN` = the Vercel address (no `/` at the end) -> Save (it redeploys).
 
-## 5. First company and admin (once)
-On your computer, with the Neon string:
+## Step 6 - Create your company and admin (once, on your computer)
+You need Node.js installed. In the unzipped folder:
 
-    cd backend && npm install
-    DATABASE_URL="<neon string>" node scripts/init.js
+    cd backend
+    npm install
 
-(Windows PowerShell: `$env:DATABASE_URL="<neon string>"; node scripts/init.js`)
+Windows PowerShell:
+
+    $env:DATABASE_URL="PASTE-SUPABASE-STRING"
+    node scripts/init.js
+
+Mac/Linux:
+
+    DATABASE_URL="PASTE-SUPABASE-STRING" node scripts/init.js
+
+Answer the questions (company name, admin username and password). Then open the Vercel address and sign in.
+
+## Updating later
+Change code -> `git add -A` -> `git commit -m "change"` -> `git push`. Vercel and Render redeploy by themselves.
 
 ## Notes
-- Render's free plan sleeps when idle; the first request after a pause takes ~30-60 s. Use a paid plan for daily work.
-- Keep the repo private; never commit `.env`.
-- Not tested here: the live Render/Vercel/Neon deployments (only the split frontend/backend setup was tested locally).
+- Render free plan sleeps when idle: the first request after a pause takes 30-60 seconds. Use a paid plan for daily work.
+- Supabase free projects pause after about a week with no activity (you can resume them from the dashboard).
+- Never upload a `.env` file to GitHub. Keep the repository Private.
+- Not tested here: real Render / Vercel / Supabase accounts. Only the split website/API setup and the code were tested locally.
