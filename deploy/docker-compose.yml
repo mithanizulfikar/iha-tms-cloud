@@ -1,0 +1,29 @@
+# Production setup: PostgreSQL + the app + Caddy (automatic HTTPS).
+# Run from this folder:  docker compose up -d --build
+services:
+  db:
+    image: postgres:16
+    restart: always
+    environment:
+      POSTGRES_USER: iha
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: iha_tms
+    volumes: [pgdata:/var/lib/postgresql/data]
+  app:
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    restart: always
+    depends_on: [db]
+    environment:
+      PORT: 4000
+      DATABASE_URL: postgres://iha:${DB_PASSWORD}@db:5432/iha_tms
+      JWT_SECRET: ${JWT_SECRET}
+      TRUST_PROXY: "1"
+      CORS_ORIGIN: https://${DOMAIN}
+  caddy:
+    image: caddy:2
+    restart: always
+    ports: ["80:80", "443:443"]
+    environment: { DOMAIN: "${DOMAIN}" }
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy_data:/data", "caddy_config:/config"]
+    depends_on: [app]
+volumes: { pgdata: {}, caddy_data: {}, caddy_config: {} }
