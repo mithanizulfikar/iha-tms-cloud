@@ -10,7 +10,7 @@ pg.types.setTypeParser(1082, (v) => v);
 // Turned on by DATABASE_SSL=true or by sslmode=require in the URL; sslmode is removed from the URL so our setting is used.
 const wantSsl = process.env.DATABASE_SSL === 'true' || /supabase\.(com|co)|neon\.tech/.test(config.databaseUrl || '') || /[?&]sslmode=(require|verify-full|verify-ca|prefer)/.test(config.databaseUrl || '');
 const dbUrl = (config.databaseUrl || '').replace(/([?&])sslmode=[^&]*&?/, '$1').replace(/[?&]$/, '');
-export const pool = new pg.Pool({ connectionString: dbUrl, max: 10, ...(wantSsl ? { ssl: { rejectUnauthorized: false } } : {}) });
+export const pool = new pg.Pool({ connectionString: dbUrl, max: Number(process.env.DB_POOL_MAX || (process.env.VERCEL ? 2 : 10)), idleTimeoutMillis: 10000, ...(wantSsl ? { ssl: { rejectUnauthorized: false } } : {}) });
 
 /** Run fn inside a transaction. fn receives a client; commit on success, rollback on throw. */
 export async function withTx(fn) {
